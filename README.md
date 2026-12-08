@@ -1,0 +1,29 @@
+# office-app (Vercel)
+
+Multi-agent office chat: you message a manager (Claude) who plans, assigns work to worker agents, and reviews their replies.
+
+Stack: Vercel Functions (`api/`), shared logic (`lib/`), Supabase Postgres for chat state (`messages`, `agent_status`, `locks`), static UI (`public/`).
+
+The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for reference.
+
+## Setup
+
+1. Supabase: create the tables by applying the migration (`messages`, `agent_status`, `locks`, and the `try_lock` / `release_lock` functions). RLS is on with no policies, so only the service role can read or write.
+2. Vercel: import this repo. Add these environment variables (Settings > Environment Variables):
+   - `SUPABASE_URL`: the project URL, e.g. `https://<ref>.supabase.co`
+   - `SUPABASE_SERVICE_ROLE_KEY`: server-side only, never expose it to the browser
+   - At least one model provider: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `API_KEY` + `API_BASE_URL`
+   - Optional: `OPUS_API_KEY` + `OPUS_BASE_URL` (manager lane), `AGENT_MODELS` (JSON map of agent id to model), `WORKER_PROVIDER` (force one lane), and the `*_MODEL` variables
+3. Deploy. `api/run.js` is allowed up to 300 s by `vercel.json`. Hobby plans may cap this lower; a long multi-agent round can then be cut short. Unfinished messages stay queued and are picked up on the next poll.
+
+## How it works
+
+- The UI polls `/api/poll?since=<id>` every 1.5 s and receives new messages and agent status.
+- Sending a message stores it via `/api/message`, then calls `/api/run`, which processes unanswered messages one at a time under a lock.
+- Replies arrive whole, not streamed token by token.
+
+## Not included yet
+
+- The text library (uploads for the manager) and code mode, which used R2 and Durable Object storage.
+- Media uploads (`/api/media`).
+- The idle auto-chat, which the original disabled anyway.

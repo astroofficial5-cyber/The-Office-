@@ -790,6 +790,7 @@ async function sendMessage() {
       throw new Error(d.error || ('HTTP ' + r.status));
     }
     showErr(null);
+    fetch('/api/run', { method: 'POST' }).catch(() => {});
   } catch (e) {
     S.messages = S.messages.filter(m => m !== echo);
     S.files = prevFiles; input.value = prevText; autosize(); renderPending();
@@ -942,7 +943,45 @@ function renderAll() {
   if (!$('drawer').hidden) renderDrawer();
 }
 
-const es = new EventSource('/api/stream');
+/* Vercel build: no server push. This shim emits the same events as the old EventSource by polling /api/poll. */
+const es = (() => {
+  const L = {}; let since = 0, inited = false, errH = null, busy = false, fails = 0, toasted = false;
+  const known = {};
+  const emit = (t, d) => (L[t] || []).forEach(f => { try { f({ data: JSON.stringify(d) }); } catch (e) {} });
+  async function tick() {
+    if (busy) return; busy = true;
+    try {
+      const r = await fetch('/api/poll?since=' + since, { cache: 'no-store' });
+      if (!r.ok) throw new Error('poll ' + r.status);
+      const d = await r.json();
+      fails = 0; toasted = false;
+      if (!inited) {
+        inited = true;
+        emit('init', { agents: d.agents, messages: d.messages, tasks: [], isPlaying: false, orchestrating: d.orchestrating, providers: d.providers, manager: d.manager });
+      } else {
+        (d.messages || []).forEach(m => emit('message', m));
+      }
+      if (d.messages && d.messages.length) since = d.messages[d.messages.length - 1].id;
+      const snap = JSON.stringify(d.agents);
+      if (snap !== known.agents) { known.agents = snap; emit('state', { isPlaying: false, agents: d.agents }); }
+      for (const a of d.agents) {
+        if (known['t' + a.id] !== a.typing) { known['t' + a.id] = a.typing; emit('typing', { agentId: a.id, isTyping: !!a.typing }); }
+        if (known['s' + a.id] !== a.status) { known['s' + a.id] = a.status; emit('status', { agentId: a.id, status: a.status, reason: a.lastError || undefined }); }
+      }
+      if (d.pending && !d.orchestrating) fetch('/api/run', { method: 'POST' }).catch(() => {});
+    } catch (e) {
+      fails++;
+      if (fails >= 3 && errH) errH(e);
+    } finally { busy = false; }
+  }
+  tick();
+  setInterval(tick, 1500);
+  return {
+    addEventListener(t, f) { (L[t] = L[t] || []).push(f); },
+    set onerror(f) { errH = f; },
+    get onerror() { return errH; }
+  };
+})();
 es.onerror = () => { toast('انقطع الاتصال، جارٍ إعادة الربط…'); };
 es.addEventListener('init', e => ingest(JSON.parse(e.data)));
 
