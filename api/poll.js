@@ -20,7 +20,12 @@ export default async function handler(req, res) {
     const orchestrating = !!(lock && new Date(lock.until).getTime() > Date.now());
     const pendingRows = await sb('messages?agent_id=eq.user&extra->>handled=eq.false&limit=1&select=id');
 
+    const day = new Date().toISOString().slice(0, 10);
+    const used = (await sb('daily_counters?name=eq.opus&day=eq.' + day + '&select=count'))[0];
+    const opusCap = parseInt(process.env.OPUS_DAILY_CALLS || '150', 10) || 0;
+
     const payload = {
+      usage: { opusToday: used ? used.count : 0, opusCap },
       messages: rows.map(toMessage),
       agents,
       orchestrating,

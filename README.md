@@ -21,7 +21,8 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 - The UI polls `/api/poll?since=<id>` every 1.5 s and receives new messages and agent status.
 - Sending a message stores it via `/api/message`, then calls `/api/run`, which processes unanswered messages one at a time under a lock.
 - Replies arrive whole, not streamed token by token.
-- Manager (Opus) calls are capped per UTC day by `OPUS_DAILY_CALLS`. Past the cap, the manager uses the free lane.
+- Manager (Opus) calls are capped per UTC day by `OPUS_DAILY_CALLS`. Past the cap, the manager uses the free lane. Today's count shows in the settings drawer ("استهلاك اليوم").
+- Worker agents have human names (يوسف, مريم, كريم, نور, خالد, سلمى, عمر, هدى). The ids (alphacode, opencode, ...) are unchanged and are what the code uses.
 
 ## Not included yet
 
