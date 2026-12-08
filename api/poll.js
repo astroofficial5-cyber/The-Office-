@@ -1,4 +1,5 @@
-import { AGENTS, MANAGER_ID, MANAGER_NAME, providers, sb, toMessage } from '../lib/core.js';
+import { AGENTS, MANAGER_ID, MANAGER_NAME, providers, opusProvider, sb, toMessage } from '../lib/core.js';
+import { currentModel } from './settings.js';
 
 // GET /api/poll?since=<lastMessageId>
 // since=0 returns the full initial state; otherwise only messages newer than `since`.
@@ -24,7 +25,12 @@ export default async function handler(req, res) {
     const used = (await sb('daily_counters?name=eq.opus&day=eq.' + day + '&select=count'))[0];
     const opusCap = parseInt(process.env.OPUS_DAILY_CALLS || '150', 10) || 0;
 
+    const opus = opusProvider(process.env);
+    const opusModels = opus ? opus.models : [];
+    const opusModel = opus ? await currentModel(opusModels) : null;
+
     const payload = {
+      opusModels, opusModel,
       usage: { opusToday: used ? used.count : 0, opusCap },
       messages: rows.map(toMessage),
       agents,

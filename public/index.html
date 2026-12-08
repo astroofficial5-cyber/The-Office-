@@ -295,6 +295,9 @@
     <section>
       <h3 class="sec">استهلاك اليوم</h3>
       <p id="usageLine" class="sub">جارٍ التحميل…</p>
+      <label for="opusPick" class="sub">موديل المدير (Claude)</label>
+      <select id="opusPick" class="field" disabled><option>—</option></select>
+      <p id="opusPickStatus" class="sub" aria-live="polite"></p>
     </section>
     <section>
       <h3 class="sec">الوكلاء <span id="agentCount"></span></h3>
@@ -959,6 +962,18 @@ const es = (() => {
       if (!r.ok) throw new Error('poll ' + r.status);
       const d = await r.json();
       fails = 0; toasted = false;
+      if (d.opusModels) {
+        const sel = document.getElementById('opusPick');
+        if (sel && document.activeElement !== sel) {
+          const key = d.opusModels.join('|') + '#' + d.opusModel;
+          if (sel.dataset.key !== key) {
+            sel.dataset.key = key;
+            sel.replaceChildren(...(d.opusModels.length ? d.opusModels : ['(مفيش موديل Opus مضبوط)']).map(m => {
+              const o = document.createElement('option'); o.value = m; o.textContent = m; o.selected = m === d.opusModel; return o; }));
+            sel.disabled = !d.opusModels.length;
+          }
+        }
+      }
       if (d.usage) { const u = document.getElementById('usageLine'); if (u) u.textContent = 'مكالمات المدير (Opus) اليوم: ' + d.usage.opusToday + ' من ' + d.usage.opusCap + (d.usage.opusToday >= d.usage.opusCap ? ' · وصلت الحد، المدير على الخطة المجانية' : ''); }
       if (!inited) {
         inited = true;
@@ -1058,6 +1073,18 @@ es.addEventListener('tasks', e => {
   const d = JSON.parse(e.data);
   S.tasks = d.tasks || [];
   if (!$('drawer').hidden) renderTaskList();
+});
+
+/* ---------- Manager model picker ---------- */
+document.getElementById('opusPick').addEventListener('change', async e => {
+  const st = document.getElementById('opusPickStatus');
+  st.textContent = 'جارٍ الحفظ…';
+  try {
+    const r = await fetch('/api/settings', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ opusModel: e.target.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    st.textContent = 'تم. المدير هيستخدم ' + d.opusModel + ' من الرسالة الجاية.';
+  } catch (err) { st.textContent = 'تعذّر الحفظ: ' + err.message; }
 });
 
 /* ---------- Controls ---------- */

@@ -13,7 +13,7 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
    - `SUPABASE_URL`: the project URL, e.g. `https://<ref>.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY`: server-side only, never expose it to the browser
    - At least one model provider: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `API_KEY` + `API_BASE_URL`
-   - Optional: `OPUS_API_KEY` + `OPUS_BASE_URL` (manager lane), `OPUS_DAILY_CALLS` (daily cap on manager calls, default 150), `AGENT_MODELS` (JSON map of agent id to model), `WORKER_PROVIDER` (force one lane), and the `*_MODEL` variables
+   - Optional: `OPUS_API_KEY` + `OPUS_BASE_URL` (manager lane), `OPUS_DAILY_CALLS` (daily cap on manager calls, default 150). `OPUS_MODEL` is a comma-separated list; the site lets you pick one as the manager model (saved in Supabase `settings`), `AGENT_MODELS` (JSON map of agent id to model), `WORKER_PROVIDER` (force one lane), and the `*_MODEL` variables
 3. Deploy. `api/run.js` is allowed up to 300 s by `vercel.json`. Hobby plans may cap this lower; a long multi-agent round can then be cut short. Unfinished messages stay queued and are picked up on the next poll.
 
 ## How it works
