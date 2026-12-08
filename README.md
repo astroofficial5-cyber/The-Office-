@@ -13,7 +13,7 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
    - `SUPABASE_URL`: the project URL, e.g. `https://<ref>.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY`: server-side only, never expose it to the browser
    - At least one model provider: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `API_KEY` + `API_BASE_URL`
-   - Optional: `OPUS_API_KEY` + `OPUS_BASE_URL` (manager lane), `AGENT_MODELS` (JSON map of agent id to model), `WORKER_PROVIDER` (force one lane), and the `*_MODEL` variables
+   - Optional: `OPUS_API_KEY` + `OPUS_BASE_URL` (manager lane), `OPUS_DAILY_CALLS` (daily cap on manager calls, default 150), `AGENT_MODELS` (JSON map of agent id to model), `WORKER_PROVIDER` (force one lane), and the `*_MODEL` variables
 3. Deploy. `api/run.js` is allowed up to 300 s by `vercel.json`. Hobby plans may cap this lower; a long multi-agent round can then be cut short. Unfinished messages stay queued and are picked up on the next poll.
 
 ## How it works
@@ -21,8 +21,10 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 - The UI polls `/api/poll?since=<id>` every 1.5 s and receives new messages and agent status.
 - Sending a message stores it via `/api/message`, then calls `/api/run`, which processes unanswered messages one at a time under a lock.
 - Replies arrive whole, not streamed token by token.
+- Manager (Opus) calls are capped per UTC day by `OPUS_DAILY_CALLS`. Past the cap, the manager uses the free lane.
 
 ## Not included yet
+
 
 - The text library (uploads for the manager) and code mode, which used R2 and Durable Object storage.
 - Media uploads (`/api/media`).
