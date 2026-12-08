@@ -1,5 +1,5 @@
 import { sb } from '../../lib/core.js';
-import { checkName, readRawBody, LIB_MAX_BYTES, LIB_MAX_FILES } from '../../lib/library.js';
+import { checkName, readRawBody, versionsOf, nextVersion, versionName, LIB_MAX_BYTES, LIB_MAX_FILES } from '../../lib/library.js';
 
 // GET  /api/library            -> { files: [{ id, name, bytes }] }
 // POST /api/library (raw text) header X-File-Name -> stores the file
@@ -20,7 +20,13 @@ export default async function handler(req, res) {
     if (text.includes('\u0000')) return res.status(400).json({ error: 'الملف ليس نصًا' });
 
     const count = (await sb('library_files?select=id')).length;
-    const existing = (await sb('library_files?name=eq.' + encodeURIComponent(name.name) + '&select=id'))[0];
+    const existing = (await sb('library_files?name=eq.' + encodeURIComponent(name.name) + '&select=id,content'))[0];
+    // Re-uploading the same name keeps the old content as its own version first.
+    if (existing && String(existing.content) !== text) {
+      await sb('library_files', { method: 'POST', prefer: 'return=representation',
+        body: { name: versionName(name.name, await nextVersion(name.name)),
+          bytes: Buffer.byteLength(String(existing.content), 'utf8'), content: String(existing.content) } });
+    }
     if (!existing && count >= LIB_MAX_FILES) return res.status(400).json({ error: 'وصلت المكتبة للحد الأقصى من الملفات' });
 
     await sb('library_files?on_conflict=name', { method: 'POST', prefer: 'resolution=merge-duplicates',
