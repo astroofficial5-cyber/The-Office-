@@ -289,6 +289,7 @@
     </div>
     <button id="codeFileBtn" class="codebtn" type="button" title="ارفع ملف كود يشتغل عليه المكتب" aria-label="ارفع ملف كود">📎</button>
     <input id="codeFileIn" type="file" hidden accept=".js,.mjs,.cjs,.jsx,.ts,.tsx,.json,.html,.htm,.css,.txt,.md,.py,.sh,.sql,.yml,.yaml,.xml,.svg,.csv,.java,.go,.rs,.rb,.php,.c,.h,.cpp">
+    <button id="planBtn" class="codebtn" type="button" aria-pressed="false" title="خطة كاملة: المدير يقسّم الهدف لخطوات وينفّذها لوحده">خطة</button>
     <button id="codeBtn" class="codebtn" type="button" aria-pressed="false" title="شغل كود حقيقي: على ملفات المستودع أو على الملف اللي ترفعه">شغل كود</button>
     <button id="sendBtn" class="round send" type="submit" aria-label="إرسال" disabled>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.5-7.7a.8.8 0 000-1.4L3.4 3.6a.8.8 0 00-1.1.9L4.6 11 12 12l-7.4 1-2.3 6.5a.8.8 0 001.1.9z"/></svg>
@@ -393,7 +394,7 @@ const COARSE = matchMedia('(pointer:coarse)').matches;
 const S = {
   agents:[], messages:[], tasks:[], library:[],
   status:{}, typing:{}, typingAt:{}, streams:{}, dropped:{},
-  to:'claude', files:[], sending:false, limit:PAGE, search:'', mode:null, code:false, codeFile:null,
+  to:'claude', files:[], sending:false, limit:PAGE, search:'', mode:null, code:false, codeFile:null, plan:false,
   expanded:new Set(), forceBottom:true, booted:false
 };
 const streamNodes = {};
@@ -421,6 +422,13 @@ codeBtn.addEventListener('click', () => {
   else if (S.code) toast('وضع الكود: المدير هيشتغل على ملفات المستودع');
   else if (S.codeFile) toast('وضع الكود اتقفل، بس الملف ' + S.codeFile.name + ' لسه مرفوع — شيله أو شغّل الكود');
   else toast('وضع الكود اتقفل');
+});
+const planBtn = $('planBtn');
+planBtn.addEventListener('click', () => {
+  S.plan = !S.plan;
+  planBtn.setAttribute('aria-pressed', String(S.plan));
+  if (S.plan) { S.code = false; codeLabel(); }
+  toast(S.plan ? 'خطة كاملة: المدير هيقسّم الهدف لخطوات وينفّذها لوحده' : 'وضع الخطة اتقفل');
 });
 $('codeFileBtn').addEventListener('click', () => $('codeFileIn').click());
 $('codeFileIn').addEventListener('change', async (ev) => {
@@ -849,7 +857,7 @@ async function sendMessage() {
   if (!text && !ready.length) return;
 
   const attachments = ready.map(f => f.server);
-  const sentMode = S.codeFile ? 'file' : (S.code ? 'code' : undefined);
+  const sentMode = S.codeFile ? 'file' : (S.plan ? 'plan' : (S.code ? 'code' : undefined));
   const echo = {
     agentId:'user', displayName:'حسن', content:text, timestamp:Date.now(),
     attachments, to: to === 'claude' ? undefined : to, pending:true
@@ -865,7 +873,7 @@ async function sendMessage() {
   try {
     const r = await fetch('/api/message', {
       method:'POST', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ text, sender:'memo', to, mode: S.codeFile ? 'file' : (S.code ? 'code' : undefined),
+      body: JSON.stringify({ text, sender:'memo', to, mode: S.codeFile ? 'file' : (S.plan ? 'plan' : (S.code ? 'code' : undefined)),
         attachments: attachments.map(a => ({ id:a.id, name:a.name, type:a.type, bytes:a.bytes })) })
     });
     if (!r.ok) {
@@ -874,7 +882,7 @@ async function sendMessage() {
     }
     showErr(null);
     if (sentMode === 'file') { S.codeFile = null; renderCodeChip(); }
-    if (sentMode) { S.code = false; codeLabel(); }
+    if (sentMode) { S.code = false; S.plan = false; planBtn.setAttribute('aria-pressed', 'false'); codeLabel(); }
     fetch('/api/run', { method: 'POST' }).catch(() => {});
   } catch (e) {
     S.messages = S.messages.filter(m => m !== echo);
