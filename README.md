@@ -25,7 +25,10 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 
 ## Not included yet
 
+Text library: text files up to 200 KB each, stored in Supabase (`library_files`). Every file is sent to the manager and workers, up to 24,000 characters in total.
 
-- The text library (uploads for the manager) and code mode, which used R2 and Durable Object storage.
+
+- Code mode (file generation with zip downloads), which used R2 and Durable Object storage.
 - Media uploads (`/api/media`).
+- Task board (`/api/tasks`).
 - The idle auto-chat, which the original disabled anyway.
