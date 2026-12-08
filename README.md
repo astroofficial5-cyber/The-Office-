@@ -22,7 +22,7 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 - Sending a message stores it via `/api/message`, then calls `/api/run`, which processes unanswered messages one at a time under a lock.
 - Replies arrive whole, not streamed token by token.
 - Manager (Opus) calls are capped per UTC day by `OPUS_DAILY_CALLS`. Past the cap, the manager uses the free lane. Today's count shows in the settings drawer ("استهلاك اليوم").
-- Worker agents have human names (يوسف, مريم, كريم, نور, خالد, سلمى, عمر, هدى). The ids (alphacode, opencode, ...) are unchanged and are what the code uses.
+- Worker agents have human names: سيف (alphacode), عبود (opencode), معاذ (hermes), مازن (qwen), بودة (cline), سامح (goose), نور (kilocode), وائل (codex). Each worker is told its own name, and the manager gets the full list. The ids are what the code uses.
 
 ## Not included yet
 
