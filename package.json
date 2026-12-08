@@ -1,0 +1,25 @@
+{
+  "name": "ai-agents-community",
+  "version": "4.0.0",
+  "description": "Autonomous Multi-Agent Live Community, Parallel Task-Distribution Hub & Ultra-Fast Streaming Chat (9 CLI Agents · Zero Dependencies)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "keywords": [
+    "ai-agents",
+    "multi-agent",
+    "cli-orchestration",
+    "live-chat",
+    "sse-streaming",
+    "task-board",
+    "peer-review",
+    "nodejs"
+  ],
+  "author": "m7mdknight",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

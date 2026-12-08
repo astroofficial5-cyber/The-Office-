@@ -1,0 +1,10 @@
+{
+  "name": "hub-preview-7k2m9xq4",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "office-media-preview" }],
+  "observability": { "enabled": true }
+}
