@@ -1,10 +1,12 @@
 import { sb, toMessage } from '../lib/core.js';
+import { requireAuth } from '../lib/auth.js';
 
 const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // POST /api/message { text, to?, sender?, attachments? }
 // Stores the message as unhandled; the client then calls /api/run to process it.
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
     const d = req.body || {};

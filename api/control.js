@@ -1,7 +1,9 @@
 import { sb } from '../lib/core.js';
+import { requireAuth } from '../lib/auth.js';
 
 // POST /api/control { action: 'clear' }
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const action = (req.body || {}).action;
   if (action === 'clear') {

@@ -1,5 +1,10 @@
 {
   "functions": {
-    "api/run.js": { "maxDuration": 300 }
+    "api/run.js": {
+      "maxDuration": 300
+    },
+    "api/code.js": {
+      "maxDuration": 300
+    }
   }
 }

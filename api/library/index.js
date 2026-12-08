@@ -1,9 +1,11 @@
 import { sb } from '../../lib/core.js';
 import { checkName, readRawBody, versionsOf, nextVersion, versionName, LIB_MAX_BYTES, LIB_MAX_FILES } from '../../lib/library.js';
+import { requireAuth } from '../../lib/auth.js';
 
 // GET  /api/library            -> { files: [{ id, name, bytes }] }
 // POST /api/library (raw text) header X-File-Name -> stores the file
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   try {
     if (req.method === 'GET') {
       const rows = await sb('library_files?order=created_at.asc&select=id,name,bytes');

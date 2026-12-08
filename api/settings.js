@@ -1,8 +1,10 @@
 import { sb, opusProvider } from '../lib/core.js';
+import { requireAuth } from '../lib/auth.js';
 
 // GET  /api/settings -> { opusModels, opusModel }
 // POST /api/settings { opusModel } -> saves the manager model (must be one from OPUS_MODEL)
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   try {
     const opus = opusProvider(process.env);
     const models = opus ? opus.models : [];

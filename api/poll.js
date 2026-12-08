@@ -1,9 +1,11 @@
 import { AGENTS, MANAGER_ID, MANAGER_NAME, providers, opusProvider, sb, toMessage } from '../lib/core.js';
+import { requireAuth } from '../lib/auth.js';
 import { currentModel } from './settings.js';
 
 // GET /api/poll?since=<lastMessageId>
 // since=0 returns the full initial state; otherwise only messages newer than `since`.
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   try {
     const since = Math.max(0, parseInt(req.query.since || '0', 10) || 0);
     let rows;

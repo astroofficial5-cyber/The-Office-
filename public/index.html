@@ -340,6 +340,15 @@
       </div>
       <ul id="libList" class="list" style="margin-top:8px"></ul>
     </section>
+    <section>
+      <h3 class="sec">مهام الكود (Pull Request)</h3>
+      <p id="codeCfg" class="sub"></p>
+      <label for="codeReq" class="sub">اوصف التعديل المطلوب على الكود</label>
+      <textarea id="codeReq" class="field" rows="4"></textarea>
+      <button id="codeGo" class="btn primary" type="button">ابدأ المهمة</button>
+      <p id="codeStatus" class="sub" aria-live="polite"></p>
+      <ul id="codeJobs" class="list" style="margin-top:8px"></ul>
+    </section>
     <section hidden>
       <h3 class="sec">جولات الكود</h3>
       <ul id="codeList" class="list"></ul>
@@ -1040,6 +1049,29 @@ function renderAll() {
   if (!$('drawer').hidden) renderDrawer();
 }
 
+function showLogin() {
+  if (document.getElementById('loginOv')) return;
+  const ov = document.createElement('div');
+  ov.id = 'loginOv';
+  ov.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px');
+  ov.innerHTML = '<form id="loginForm" style="background:#111827;color:#e5e7eb;border-radius:14px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;font-family:inherit">' +
+    '<b style="font-size:18px">دخول المكتب</b>' +
+    '<input id="loginPw" type="password" autocomplete="current-password" placeholder="كلمة السر" style="padding:10px;border-radius:8px;border:1px solid #374151;background:#0b1220;color:inherit;font-size:16px">' +
+    '<button type="submit" style="padding:10px;border-radius:8px;border:0;background:#10b981;color:#052e22;font-weight:700;font-size:16px">دخول</button>' +
+    '<span id="loginErr" style="color:#fca5a5;min-height:1em"></span></form>';
+  document.body.appendChild(ov);
+  ov.querySelector('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = ov.querySelector('#loginErr'); err.textContent = '';
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: ov.querySelector('#loginPw').value }) });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'تعذّر الدخول'); }
+      location.reload();
+    } catch (x) { err.textContent = x.message; }
+  });
+  ov.querySelector('#loginPw').focus();
+}
+
 /* Vercel build: no server push. This shim emits the same events as the old EventSource by polling /api/poll. */
 const es = (() => {
   const L = {}; let since = 0, inited = false, errH = null, busy = false, fails = 0, toasted = false;
@@ -1049,6 +1081,7 @@ const es = (() => {
     if (busy) return; busy = true;
     try {
       const r = await fetch('/api/poll?since=' + since, { cache: 'no-store' });
+      if (r.status === 401) { showLogin(); return; }
       if (!r.ok) throw new Error('poll ' + r.status);
       const d = await r.json();
       fails = 0; toasted = false;
@@ -1164,6 +1197,53 @@ es.addEventListener('tasks', e => {
   S.tasks = d.tasks || [];
   if (!$('drawer').hidden) renderTaskList();
 });
+
+/* ---------- Code jobs: the office opens a Pull Request, CI builds it ---------- */
+const CODE_LABEL = { planning:'تخطيط', patching:'كتابة التعديل', review:'مراجعة', committing:'رفع الفرع وفتح PR', ci:'بناء واختبار', fixing:'إصلاح خطأ البناء', done:'جاهز للمراجعة', failed:'فشل', cancelled:'ملغاة' };
+const CODE = { jobs: [], active: [], busy: false };
+async function codeApi(method, body) {
+  const r = await fetch('/api/code', { method, headers: body ? { 'Content-Type':'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { showLogin(); throw new Error('سجّل الدخول'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+function renderCodeJobs() {
+  const ul = $('codeJobs');
+  if (!CODE.jobs.length) { ul.replaceChildren(h('li', { class:'sub' }, 'لا مهام كود بعد.')); return; }
+  ul.replaceChildren(...CODE.jobs.map(j => h('li', { class:'item', style:{ flexDirection:'column', alignItems:'stretch', gap:'4px' } },
+    h('span', {}, (j.title || 'مهمة') + ' · ' + (CODE_LABEL[j.status] || j.status)),
+    j.pr_url ? h('a', { href:j.pr_url, target:'_blank', rel:'noopener', style:{ color:'#7dd3fc' } }, 'افتح الـ Pull Request') : null,
+    j.status === 'failed' && j.last_error ? h('span', { class:'sub' }, String(j.last_error).slice(0, 200)) : null,
+    CODE.active.includes(j.status) ? h('button', { class:'tool', type:'button', onclick:() => cancelCode(j.id) }, 'إلغاء') : null)));
+}
+async function loadCodeJobs() {
+  try {
+    const d = await codeApi('GET');
+    CODE.jobs = d.jobs || []; CODE.active = d.active || [];
+    $('codeCfg').textContent = d.configured ? 'الريبو: ' + d.repo : 'لازم تضبط GITHUB_TOKEN وTARGET_REPO على Vercel.';
+    renderCodeJobs();
+  } catch (e) { $('codeCfg').textContent = e.message; }
+}
+async function startCode() {
+  const st = $('codeStatus'), txt = $('codeReq').value.trim();
+  if (!txt) { st.textContent = 'اكتب وصف التعديل.'; return; }
+  st.textContent = 'جارٍ إنشاء المهمة…';
+  try { await codeApi('POST', { action:'create', request: txt }); $('codeReq').value = ''; st.textContent = 'اتعملت المهمة.'; await loadCodeJobs(); codeTick(); }
+  catch (e) { st.textContent = 'تعذّر: ' + e.message; }
+}
+async function cancelCode(id) { try { await codeApi('POST', { action:'cancel', id }); await loadCodeJobs(); } catch (e) { $('codeStatus').textContent = e.message; } }
+async function codeTick() {
+  if (CODE.busy || $('drawer').hidden) return;
+  const job = CODE.jobs.find(j => CODE.active.includes(j.status));
+  if (!job) return;
+  CODE.busy = true;
+  try { await codeApi('POST', { action:'step', id: job.id }); await loadCodeJobs(); }
+  catch (e) { $('codeStatus').textContent = e.message; }
+  finally { CODE.busy = false; }
+}
+$('codeGo').addEventListener('click', startCode);
+setInterval(() => { if (!$('drawer').hidden) loadCodeJobs().then(codeTick); }, 6000);
 
 /* ---------- Manager model picker ---------- */
 document.getElementById('opusPick').addEventListener('change', async e => {

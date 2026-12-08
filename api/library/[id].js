@@ -1,8 +1,10 @@
 import { sb } from '../../lib/core.js';
+import { requireAuth } from '../../lib/auth.js';
 
 // GET    /api/library/<id>  -> the file itself, as a download
 // DELETE /api/library/<id>
 export default async function handler(req, res) {
+  if (!requireAuth(req, res)) return;
   const id = String(req.query.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'bad id' });
   try {
