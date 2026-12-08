@@ -34,6 +34,9 @@
     padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;
     background:var(--panel);border-bottom:1px solid var(--line);
   }
+  .hd-link{color:var(--mute);font-size:12.5px;text-decoration:none;padding:6px 8px;border-radius:8px;white-space:nowrap}
+  .hd-link:hover{color:var(--txt);background:var(--panel2)}
+
   .logo{
     flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
     background:linear-gradient(135deg,#00a884,#f5b041);color:#0b141a;font-weight:800;font-size:17px;
@@ -253,6 +256,7 @@
     <div class="hd-title">مجتمع الوكلاء الأذكياء</div>
     <div id="hdSub" class="hd-sub" role="status">جاهز</div>
   </div>
+  <a class="hd-link" href="/about.html">عن المكتب</a>
   <button id="openDrawer" class="icon-btn" type="button" aria-label="الوكلاء والإعدادات" aria-controls="drawer" aria-expanded="false">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
   </button>
