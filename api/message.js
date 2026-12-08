@@ -17,6 +17,7 @@ export default async function handler(req, res) {
 
     const to = typeof d.to === 'string' ? d.to : '';
     const extra = { handled: false };
+    if (String(d.mode || '').toLowerCase() === 'code') extra.mode = 'code';
     if (attachments.length) { extra.kind = 'media'; extra.attachments = attachments; }
     const note = attachments.length
       ? '\n\n[مرفقات أرسلها حسن: ' + attachments.map(a => a.name + ' (' + a.type + ')').join('، ') + ']' : '';
