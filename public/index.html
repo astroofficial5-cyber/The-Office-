@@ -118,6 +118,8 @@
   /* Code */
   .code{margin:6px 0;border-radius:8px;overflow:hidden;background:#0a0f14;border:1px solid var(--line)}
   .code-bar{display:flex;justify-content:flex-end;padding:2px 4px;border-bottom:1px solid var(--line)}
+  .codebtn{flex:0 0 auto;width:auto;height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:12.5px;color:#cbd5e1}
+  .codebtn[aria-pressed="true"]{background:rgba(0,168,132,.18);border-color:rgba(0,168,132,.6);color:#7ef0cf}
   .code pre{
     margin:0;padding:10px;direction:ltr;text-align:left;overflow-x:auto;white-space:pre;
     font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;
@@ -177,6 +179,14 @@
     border:0;background:rgba(0,0,0,.7);color:#fff;font-size:14px;line-height:1;
   }
   .composer{display:flex;align-items:flex-end;gap:6px;padding:8px 10px 10px;max-width:52rem;margin:0 auto;width:100%}
+  .codechip{
+    display:flex;align-items:center;gap:8px;margin:0 auto 4px;max-width:52rem;width:calc(100% - 20px);
+    padding:7px 11px;border-radius:11px;background:rgba(0,168,132,.12);border:1px solid rgba(0,168,132,.35);
+    font-size:13px;color:#7ef0cf;
+  }
+  .codechip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .codechip .x{margin-inline-start:auto;border:0;background:none;color:inherit;font-size:17px;line-height:1;padding:2px 8px}
+  .dlink{color:#7ef0cf;text-decoration:underline;word-break:break-all}
   .round{flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center}
   .attach{background:transparent;color:var(--mute)}
   .attach:hover{color:var(--txt);background:rgba(255,255,255,.05)}
@@ -267,6 +277,7 @@
 <footer class="dock">
   <div id="rcpt" class="rcpt-row" role="group" aria-label="أرسل إلى"></div>
   <div id="pending" class="pend-row" hidden></div>
+  <div id="codeChip" class="codechip" hidden></div>
   <form id="composer" class="composer" autocomplete="off">
     <button id="attachBtn" class="round attach" type="button" hidden aria-label="إرفاق ملف">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>
@@ -276,6 +287,9 @@
       <label for="msgInput" class="sr">اكتب رسالتك</label>
       <textarea id="msgInput" rows="1" placeholder="اكتب للمدير…"></textarea>
     </div>
+    <button id="codeFileBtn" class="codebtn" type="button" title="ارفع ملف كود يشتغل عليه المكتب" aria-label="ارفع ملف كود">📎</button>
+    <input id="codeFileIn" type="file" hidden accept=".js,.mjs,.cjs,.jsx,.ts,.tsx,.json,.html,.htm,.css,.txt,.md,.py,.sh,.sql,.yml,.yaml,.xml,.svg,.csv,.java,.go,.rs,.rb,.php,.c,.h,.cpp">
+    <button id="codeBtn" class="codebtn" type="button" aria-pressed="false" title="شغل كود حقيقي: على ملفات المستودع أو على الملف اللي ترفعه">شغل كود</button>
     <button id="sendBtn" class="round send" type="submit" aria-label="إرسال" disabled>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.5-7.7a.8.8 0 000-1.4L3.4 3.6a.8.8 0 00-1.1.9L4.6 11 12 12l-7.4 1-2.3 6.5a.8.8 0 001.1.9z"/></svg>
     </button>
@@ -356,7 +370,7 @@ const COLORS = {
   cline:'#06b6d4', goose:'#f97316', kilocode:'#a855f7', codex:'#ef4444', antigravity:'#6366f1'
 };
 const STATE_LABEL = {
-  accepted:'مقبول', back:'أُعيد للتعديل', failed:'فشل', review:'بانتظار المراجعة',
+  accepted:'مقبول', back:'أُعيد للتعديل', failed:'فشل', review:'بانتظار المراجعة', code:'كود', claude:'كلود',
   stalled:'توقف الرد', run:'يكتب الآن', revised:'نسخة معدلة', plan:'خطة', file:'ملف'
 };
 const REVISE_RE = /أُعيد|يُعاد|إعادة|أعد|غير مقبول|يرجى التعديل|يحتاج (إلى )?تعديل|لم يُقبل/;
@@ -379,10 +393,56 @@ const COARSE = matchMedia('(pointer:coarse)').matches;
 const S = {
   agents:[], messages:[], tasks:[], library:[],
   status:{}, typing:{}, typingAt:{}, streams:{}, dropped:{},
-  to:'claude', files:[], sending:false, limit:PAGE, search:'', mode:null,
+  to:'claude', files:[], sending:false, limit:PAGE, search:'', mode:null, code:false, codeFile:null,
   expanded:new Set(), forceBottom:true, booted:false
 };
 const streamNodes = {};
+
+/* Code mode: the message goes to the manager as real work on the repo, or on an uploaded file. */
+const codeBtn = $('codeBtn');
+function codeLabel() {
+  const on = S.code || !!S.codeFile;
+  codeBtn.setAttribute('aria-pressed', String(on));
+  codeBtn.textContent = on ? 'شغل كود ✓' : 'شغل كود';
+}
+function renderCodeChip() {
+  const box = $('codeChip');
+  const f = S.codeFile;
+  box.hidden = !f;
+  box.replaceChildren(...(f ? [
+    h('span', { class:'nm', title:f.name }, '📄 ' + f.name + ' · ' + Math.max(1, Math.round(f.bytes / 1024)) + ' ك.ب'),
+    h('button', { class:'x', type:'button', 'aria-label':'شيل الملف', onclick:() => { S.codeFile = null; renderCodeChip(); codeLabel(); } }, '×')
+  ] : []));
+}
+codeBtn.addEventListener('click', () => {
+  S.code = !S.code;
+  codeLabel();
+  if (S.code && S.codeFile) toast('وضع الكود: الرسالة هتشتغل على ' + S.codeFile.name);
+  else if (S.code) toast('وضع الكود: المدير هيشتغل على ملفات المستودع');
+  else if (S.codeFile) toast('وضع الكود اتقفل، بس الملف ' + S.codeFile.name + ' لسه مرفوع — شيله أو شغّل الكود');
+  else toast('وضع الكود اتقفل');
+});
+$('codeFileBtn').addEventListener('click', () => $('codeFileIn').click());
+$('codeFileIn').addEventListener('change', async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  if (file.size > 190 * 1024) { toast('الملف أكبر من 190 كيلوبايت — قسمه أو صغّره الأول'); return; }
+  toast('جارٍ رفع ' + file.name + '…');
+  try {
+    const body = await file.text();
+    const r = await fetch('/api/library', { method:'POST',
+      headers:{ 'Content-Type':'text/plain; charset=utf-8', 'X-File-Name': encodeURIComponent(file.name) }, body });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    S.codeFile = { name: d.name || file.name, bytes: d.bytes || body.length };
+    S.code = true;
+    renderCodeChip(); codeLabel();
+    toast('الملف اترفع. اكتب المهمة وابعتها — هتشتغل على ' + S.codeFile.name);
+  } catch (e) {
+    toast('تعذّر رفع الملف: ' + e.message);
+  }
+});
 
 /* ---------- DOM helper: text is always set as textContent ---------- */
 function h(tag, props, ...kids) {
@@ -484,9 +544,21 @@ function copyBtn(get, label) {
   });
   return b;
 }
+const LIB_LINK_RE = /(\/api\/library\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/g;
 function textNode(s) {
   const t = s.replace(/^\n+|\n+$/g, '');
-  return t.trim() ? h('div', { class:'txt' }, t) : null;
+  if (!t.trim()) return null;
+  if (!LIB_LINK_RE.test(t)) { LIB_LINK_RE.lastIndex = 0; return h('div', { class:'txt' }, t); }
+  LIB_LINK_RE.lastIndex = 0;
+  const el = h('div', { class:'txt' });
+  let last = 0, m;
+  while ((m = LIB_LINK_RE.exec(t))) {
+    if (m.index > last) el.append(document.createTextNode(t.slice(last, m.index)));
+    el.append(h('a', { class:'dlink', href:m[1], download:'', rel:'noopener' }, '⬇ تنزيل'));
+    last = LIB_LINK_RE.lastIndex;
+  }
+  if (last < t.length) el.append(document.createTextNode(t.slice(last)));
+  return el;
 }
 function codeNode(code) {
   return h('div', { class:'code' },
@@ -552,6 +624,8 @@ function messageRow(m, first) {
   if (!mine && m.kind === 'revision') kids.push(tag('revised'));
   if (m.kind === 'file') kids.push(tag('file', 'ملف من المكتبة'));
   if (m.kind === 'file_request') kids.push(tag('file', 'طلب ملف'));
+  if (!mine && m.code && m.lane === 'claude') kids.push(tag('claude', 'كلود'));
+  else if (!mine && m.kind === 'code' && m.code) kids.push(tag('code', 'كود'));
   if (m.failed || m.role === 'manager-error') kids.push(tag('failed', 'تعذّر الرد'));
   for (const a of (m.attachments || [])) kids.push(attachmentNode(a));
   if (m.content) kids.push(bodyEl(m.content, 'm:' + keyOf(m)));
@@ -775,6 +849,7 @@ async function sendMessage() {
   if (!text && !ready.length) return;
 
   const attachments = ready.map(f => f.server);
+  const sentMode = S.codeFile ? 'file' : (S.code ? 'code' : undefined);
   const echo = {
     agentId:'user', displayName:'حسن', content:text, timestamp:Date.now(),
     attachments, to: to === 'claude' ? undefined : to, pending:true
@@ -790,13 +865,16 @@ async function sendMessage() {
   try {
     const r = await fetch('/api/message', {
       method:'POST', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ text, sender:'memo', to, attachments: attachments.map(a => ({ id:a.id, name:a.name, type:a.type, bytes:a.bytes })) })
+      body: JSON.stringify({ text, sender:'memo', to, mode: S.codeFile ? 'file' : (S.code ? 'code' : undefined),
+        attachments: attachments.map(a => ({ id:a.id, name:a.name, type:a.type, bytes:a.bytes })) })
     });
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       throw new Error(d.error || ('HTTP ' + r.status));
     }
     showErr(null);
+    if (sentMode === 'file') { S.codeFile = null; renderCodeChip(); }
+    if (sentMode) { S.code = false; codeLabel(); }
     fetch('/api/run', { method: 'POST' }).catch(() => {});
   } catch (e) {
     S.messages = S.messages.filter(m => m !== echo);
