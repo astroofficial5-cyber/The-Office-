@@ -24,12 +24,26 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 - Manager (Opus) calls are capped per UTC day by `OPUS_DAILY_CALLS`. Past the cap, the manager uses the free lane. Today's count shows in the settings drawer ("استهلاك اليوم").
 - Worker agents have human names: سيف (alphacode), عبود (opencode), معاذ (hermes), مازن (qwen), بودة (cline), سامح (goose), نور (kilocode), وائل (codex). Each worker is told its own name, and the manager gets the full list. The ids are what the code uses.
 
+## Code mode
+
+Send a message with `mode: "code"` (the site has a كود toggle) and the round works on real files instead of text:
+
+1. The app reads the repo (`CODE_REPO`, default this one; `CODE_BRANCH`, default `main`) over the public GitHub API, and gives the manager the real contents of the important files.
+2. The manager reads the code and decides the split itself, then writes one concrete instruction per worker (which file, what change, what done looks like).
+3. Each worker gets the current file contents and returns exact find/with edits. The server applies them to a working copy, runs `node --check` (JSON.parse for `.json`), and gives the worker one repair attempt if its edit did not match or the code does not parse.
+4. The manager then reviews the combined diff plus the check results, and can send back fix edits of its own.
+5. The final message carries the full diff, the check result, the verdict, and the complete final file.
+
+Nothing is pushed to the repo: the round produces the reviewed file in the chat. Workers run one after another on the same files, so each sees the previous one's changes.
+
+Env: `CODE_REPO`, `CODE_BRANCH`, and optionally `CODE_GITHUB_TOKEN` for a private repo or a higher rate limit.
+
 ## Not included yet
 
 Text library: any text or code file up to 4 MB, stored in Supabase (`library_files`). Names can include folders (`src/main.rs`). Small libraries go whole to the manager and workers (up to 24,000 characters). Large ones: the manager reads the file in 20,000-character pieces, one call per piece, and keeps rolling notes (up to 2,000 characters) that cover only what the request needs. It reads up to 5 pieces per request, so very large libraries are only partly read. It also sees the file list and can pick up to 3 files for the workers in its plan.
 
 
-- Code mode (file generation with zip downloads), which used R2 and Durable Object storage.
+- Pushing code-mode results to the repo (the round only produces the file).
 - Media uploads (`/api/media`).
 - Task board (`/api/tasks`).
 - The idle auto-chat, which the original disabled anyway.
