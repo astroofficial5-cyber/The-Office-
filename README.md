@@ -25,7 +25,7 @@ The earlier Cloudflare Worker version is kept in `legacy-cloudflare/` for refere
 
 ## Not included yet
 
-Text library: text files up to 200 KB each, stored in Supabase (`library_files`). Every file is sent to the manager and workers, up to 24,000 characters in total.
+Text library: any text or code file up to 4 MB, stored in Supabase (`library_files`). Names can include folders (`src/main.rs`). Small libraries go whole to the manager and workers (up to 24,000 characters). Large ones: the manager sees the file list and picks up to 3 files for the workers in its plan.
 
 
 - Code mode (file generation with zip downloads), which used R2 and Durable Object storage.
